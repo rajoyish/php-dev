@@ -4,3 +4,7 @@
 *.zsh text eol=lf
 bin/php-dev text eol=lf
 shell/completions/_php-dev text eol=lf
+
+# Scoop can't move symlinks out of a source archive on Windows. Homebrew installs
+# from a git clone, so it still gets bin/phpd.
+bin/phpd export-ignore

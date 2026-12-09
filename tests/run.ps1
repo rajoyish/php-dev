@@ -214,6 +214,13 @@ try {
   } else { Fail 'Scoop manifest is valid' ($m | ConvertTo-Json -Depth 5) }
 } catch { Fail 'Scoop manifest is valid' $_.Exception.Message }
 
+if (Get-Command git -ErrorAction SilentlyContinue) {
+  # Scoop installs GitHub's source archive, and can't move symlinks out of it.
+  $links = @(git -C $root ls-files -s | Where-Object { $_ -like '120000*' } | ForEach-Object { ($_ -split "`t")[1] })
+  $kept = @($links | Where-Object { (git -C $root check-attr export-ignore -- $_) -notlike '*: set' })
+  if (-not $kept.Count) { Pass 'the source archive has no symlinks' } else { Fail 'the source archive has no symlinks' ($kept -join "`n") }
+}
+
 Remove-Item -Recurse -Force $tmp
 Write-Host ''
 Write-Host "$script:passed passed, $script:failed failed"
