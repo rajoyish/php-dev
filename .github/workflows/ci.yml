@@ -24,3 +24,12 @@ jobs:
 
       - name: Formula style
         run: brew style Formula/php-dev.rb
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Tests
+        shell: pwsh
+        run: ./tests/run.ps1

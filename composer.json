@@ -1,6 +1,6 @@
 {
     "name": "rajoyish/php-dev",
-    "description": "A local PHP development CLI for Herd and Flock on macOS",
+    "description": "A local PHP development CLI for Herd and Flock on macOS and Windows",
     "type": "project",
     "require": {
         "php": "^8.3",

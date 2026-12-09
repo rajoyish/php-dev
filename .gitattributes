@@ -1,0 +1,6 @@
+# cmd.exe expects CRLF in batch files.
+*.cmd text eol=crlf
+*.ps1 text eol=lf
+*.zsh text eol=lf
+bin/php-dev text eol=lf
+shell/completions/_php-dev text eol=lf

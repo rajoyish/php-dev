@@ -1,11 +1,14 @@
 # php-dev
 
-A macOS CLI and interactive menu for local PHP and Laravel development. It switches between two stacks (Laravel Herd with DBngin MySQL, and Flock with Flock MySQL), checks their health, and runs everyday project commands. `phpd` is a short alias for `php-dev`.
+A CLI and interactive menu for local PHP and Laravel development on macOS and Windows. It switches between two stacks (Laravel Herd with DBngin MySQL, and Flock with Flock MySQL), checks their health, and runs everyday project commands. `phpd` is a short alias for `php-dev`.
+
+On macOS, php-dev installs with Homebrew and runs in Zsh. On Windows, it installs with Scoop and runs in PowerShell 7. See [Windows](#windows) for what differs there.
 
 ## Contents
 
 - [Install with Homebrew](#install-with-homebrew)
 - [Install from a checkout](#install-from-a-checkout)
+- [Windows](#windows)
 - [Set your projects directory](#set-your-projects-directory)
 - [The interactive menu](#the-interactive-menu)
 - [Commands](#commands)
@@ -15,6 +18,7 @@ A macOS CLI and interactive menu for local PHP and Laravel development. It switc
 - [Configuration](#configuration)
 - [Development](#development)
 - [Release through Homebrew](#release-through-homebrew)
+- [Release through Scoop](#release-through-scoop)
 
 ## Install with Homebrew
 
@@ -80,6 +84,58 @@ Keep the checkout at a stable path. You need PHP 8.3 or later with mbstring, and
 
 Open a new Zsh session. `bin/` is added to your PATH, so both `php-dev` and `phpd` work. If you move the checkout, rerun the installer. If `ZDOTDIR` is exported, the installer uses its `.zshrc`.
 
+## Windows
+
+On Windows, php-dev runs in [PowerShell 7](https://learn.microsoft.com/powershell/) and installs with [Scoop](https://scoop.sh/). The repository is also its own Scoop bucket. php-dev doesn't need PHP or Composer to run on Windows.
+
+### Install with Scoop
+
+**1. Add the bucket and install php-dev:**
+
+```powershell
+scoop install pwsh   # if you don't have PowerShell 7 yet
+scoop bucket add php-dev https://github.com/rajoyish/php-dev
+scoop install php-dev/php-dev
+```
+
+Scoop puts `php-dev` and `phpd` on your PATH. They work from PowerShell 7, Windows PowerShell and cmd.
+
+**2. Configure PowerShell:**
+
+```powershell
+php-dev install
+```
+
+This adds one managed block to your PowerShell 7 profile (`Documents\PowerShell\profile.ps1`). The block points at `scoop\apps\php-dev\current`, so it keeps working after upgrades. It adds Tab completion, the shortcuts, and keeps open terminals in step with a stack switch.
+
+**3. Open a new terminal and check the install:**
+
+```powershell
+php-dev doctor   # checks the apps, PowerShell setup and stack
+php-dev          # opens the menu
+```
+
+Install [Herd for Windows](https://herd.laravel.com/windows) or Flock separately. For the Herd stack's MySQL, install [DBngin](https://dbngin.com/), create a MySQL instance, and start it once in DBngin so it downloads MySQL and sets up its data folder. After that, php-dev starts and stops it.
+
+**Upgrade:** `scoop update php-dev`. **Uninstall:** `scoop uninstall php-dev` and `scoop bucket rm php-dev`, then remove the lines between `# >>> php-dev >>>` and `# <<< php-dev <<<` in your profile. Your saved settings are in `~\.config\devenv\`.
+
+**From a checkout:** clone the repository to a stable path and run `.\bin\php-dev.ps1 install`. The profile block then puts the checkout's `bin\` first on your PATH.
+
+### What differs on Windows
+
+Every command and the menu work as on macOS, with these differences:
+
+| Topic | macOS | Windows |
+| --- | --- | --- |
+| Shell | Zsh | PowerShell 7 (`php-dev` also runs from cmd) |
+| Menu | Laravel Prompts | A native PowerShell menu with the same layout and keys, because Laravel Prompts doesn't run on native Windows |
+| Projects directory | `/Volumes/Sites` | `~\Herd`, Herd's default parked folder |
+| `.test` names | `/etc/resolver/test` | The hosts file. Herd and Flock both write their sites to it, so a switch needs no administrator rights. The `dns` check confirms that the active stack's names are there. Flock writes a site with a dot in its folder name with a dash (`shop.com` → `shop-com.test`), and `sites` and `open` follow that. |
+| PHP on PATH | The prompt hook reorders PATH | A switch also reorders your **User PATH** so the active stack's `bin` comes first, for every app and new terminal. The other stack's `bin` stays later on PATH, so `flock` and `herd` keep working. |
+| Flock | `launchctl` | `flock stop` and `flock start` |
+| DBngin MySQL | DBngin's launchd job | The instance from DBngin's settings, started with its own `mysqld` |
+| Flock MySQL | MySQL | MySQL or MariaDB, whichever Flock runs on port 3306 |
+
 ## Set your projects directory
 
 The default directory parked in Herd or Flock is `/Volumes/Sites`. To use another existing directory, export it before the managed block in your Zsh startup file:
@@ -89,6 +145,12 @@ export DEVENV_SITES="$HOME/Sites"
 ```
 
 A stack switch can prompt for `sudo` to update the `.test` DNS resolver.
+
+On Windows, the default is `~\Herd`. To use another directory, set it as a user environment variable, or in your PowerShell profile before the managed block:
+
+```powershell
+[Environment]::SetEnvironmentVariable('DEVENV_SITES', "$HOME\Sites", 'User')
+```
 
 ## The interactive menu
 
@@ -202,10 +264,11 @@ The managed block in your Zsh startup file:
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
-| `DEVENV_SITES` | `/Volumes/Sites` | Projects directory parked in Herd and Flock. |
+| `DEVENV_SITES` | `/Volumes/Sites`, or `~\Herd` on Windows | Projects directory parked in Herd and Flock. |
 | `DEVENV_STATE` | `~/.config/devenv/active` | File holding the saved stack. The saved icon style is kept next to it, in `icons`. |
 | `PHP_DEV_ICONS` | saved choice, else `nerd` | Icon style: `nerd` or `emoji`. |
 | `NO_COLOR` | unset | Turns off colour. |
+| `PHP_DEV_PROFILE` | `Documents\PowerShell\profile.ps1` | Windows only: the PowerShell profile `php-dev install` writes to. |
 
 ## Development
 
@@ -221,9 +284,21 @@ src/icons.php          Icon sets for the menu
 src/install-zsh.php    Zsh installer
 tests/run.zsh          Test suite
 Formula/php-dev.rb     Homebrew formula
+
+bin/php-dev.ps1        Windows entry point for PowerShell and Scoop; starts PowerShell 7
+bin/php-dev.cmd        Windows entry point for cmd; bin/phpd.ps1 and phpd.cmd are copies
+windows/php-dev.ps1    Windows command dispatch
+windows/devenv.ps1     Stack switching, status, PATH and row helpers
+windows/tools.ps1      doctor, sites, open, logs and db
+windows/icons.ps1      Nerd Font and emoji icon sets
+windows/menu.ps1       Interactive menu
+windows/install.ps1    PowerShell profile installer
+windows/profile.ps1    Shell integration: PATH, Tab completion and shortcuts
+tests/run.ps1          Windows test suite
+bucket/php-dev.json    Scoop manifest
 ```
 
-Run the tests with `zsh tests/run.zsh`. They fake ports and apps, so they don’t touch your running stack. CI runs them on macOS with GitHub Actions, along with `brew style` for the formula.
+Run the tests with `zsh tests/run.zsh` on macOS and `pwsh tests/run.ps1` on Windows. They fake ports and apps, so they don’t touch your running stack. CI runs them on macOS and Windows with GitHub Actions, along with `brew style` for the formula.
 
 ## Release through Homebrew
 
@@ -250,3 +325,29 @@ To publish a new release, for example `0.1.1`:
 Users get the release from `brew upgrade php-dev`. Check the formula with `brew style Formula/php-dev.rb` before pushing; CI runs the same check.
 
 [Homebrew tap documentation](https://docs.brew.sh/How-to-Create-and-Maintain-a-Tap)
+
+## Release through Scoop
+
+The same tag serves Scoop. `bucket/php-dev.json` installs the tag's source archive from GitHub. Its `autoupdate` section lets Scoop's `checkver` script fill in the version, URL and hash.
+
+After you push the tag (step 3 above), for example `v0.2.0`:
+
+1. Update the manifest from the new tag:
+
+   ```powershell
+   & "$(scoop prefix scoop)\bin\checkver.ps1" -App php-dev -Dir bucket -Update
+   ```
+
+   This sets `version`, `url`, `extract_dir` and `hash` for the newest tag on GitHub.
+
+2. Commit and push `bucket/php-dev.json`.
+3. Upgrade and test the installed package:
+
+   ```powershell
+   scoop update; scoop update php-dev
+   php-dev --help; php-dev doctor
+   ```
+
+Users get the release from `scoop update php-dev`.
+
+[Scoop bucket documentation](https://github.com/ScoopInstaller/Scoop/wiki/Buckets)
