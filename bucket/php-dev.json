@@ -12,6 +12,7 @@
         "PowerShell 7": "pwsh"
     },
     "url": "https://github.com/rajoyish/php-dev/archive/refs/tags/v0.2.0.zip",
+    "hash": "dde62cbb5f4286a9d1af4d33b3c5f064b60e0c95890b04e27c10cf46507ac30e",
     "extract_dir": "php-dev-0.2.0",
     "bin": [
         [
@@ -24,7 +25,9 @@
         ]
     ],
     "checkver": {
-        "github": "https://github.com/rajoyish/php-dev"
+        "url": "https://api.github.com/repos/rajoyish/php-dev/releases/latest",
+        "jsonpath": "$.tag_name",
+        "regex": "v([\\d.]+)"
     },
     "autoupdate": {
         "url": "https://github.com/rajoyish/php-dev/archive/refs/tags/v$version.zip",
