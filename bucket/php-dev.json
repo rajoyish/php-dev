@@ -1,5 +1,5 @@
 {
-    "version": "0.2.0",
+    "version": "0.2.1",
     "description": "Switch local PHP stacks (Laravel Herd and Flock) and run Laravel project commands",
     "homepage": "https://github.com/rajoyish/php-dev",
     "license": "MIT",
@@ -11,9 +11,9 @@
     "suggest": {
         "PowerShell 7": "pwsh"
     },
-    "url": "https://github.com/rajoyish/php-dev/archive/refs/tags/v0.2.0.zip",
-    "hash": "dde62cbb5f4286a9d1af4d33b3c5f064b60e0c95890b04e27c10cf46507ac30e",
-    "extract_dir": "php-dev-0.2.0",
+    "url": "https://github.com/rajoyish/php-dev/archive/refs/tags/v0.2.1.zip",
+    "hash": "465cfcd8dc930ef7c256418e380adcf95a6c875cc6f66101742f16aded2d1821",
+    "extract_dir": "php-dev-0.2.1",
     "bin": [
         [
             "bin\\php-dev.ps1",
