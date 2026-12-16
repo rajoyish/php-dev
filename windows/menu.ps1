@@ -201,9 +201,19 @@ function Invoke-DeMenuCommand([string[]]$Arguments) {
 
 function New-DeOptions { [ordered]@{} }
 
+# The header: name, version and what php-dev does, shown once when the menu opens.
+function Write-DeHeader {
+  Write-DeLine ''
+  Write-DeLine "  $(Format-DeBold (Format-DeShade 'PHP DEV' 104)) 🐘"
+  Write-DeLine "  $(Format-DeShade "v$($PD.Version)" 246)"
+  Write-DeLine "  $(Format-DeShade $PD.Tagline 246)"
+  Write-DeLine ''
+}
+
 function Invoke-DeMenu {
   $i = $PD.I
   $backLabel = "$($i.back)Back to the main menu"
+  Write-DeHeader
 
   while ($true) {
     $active = Get-DeActive
@@ -222,7 +232,7 @@ function Invoke-DeMenu {
     $siteHost = if ($site) { Get-DeSiteHost $site $stack } else { '' }
     $project = if ($isLaravel -or $composer) { Split-Path $cwd -Leaf } else { '' }
 
-    $title = "$($i.php)php-dev $($PD.Version) · $dot$(if ($stack) { Get-DeTitle $stack } else { 'no stack' })" +
+    $title = "$($i.php)php-dev · $dot$(if ($stack) { Get-DeTitle $stack } else { 'no stack' })" +
       $(if ($issues) { " · $issues $(if ($issues -eq 1) { 'issue' } else { 'issues' })" } else { '' }) +
       $(if ($project) { " · $(if ($isLaravel) { $i.laravel } else { $i.folder })$project" } else { '' })
 

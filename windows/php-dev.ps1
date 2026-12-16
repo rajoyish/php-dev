@@ -8,7 +8,7 @@ $version = (Get-Content -LiteralPath (Join-Path (Split-Path $PSScriptRoot -Paren
 $version = if ($version) { $version.Trim() } else { 'unknown' }
 
 function Show-PhpDevHelp {
-  [Console]::Out.Write("php-dev $version`n`n")
+  [Console]::Out.Write("PHP DEV 🐘`nv$version`nSwitch local PHP stacks and run Laravel project commands`n`n")
   [Console]::Out.Write(@'
 Usage: php-dev <command> [arguments]
        phpd <command> [arguments]     (short alias)

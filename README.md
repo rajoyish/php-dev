@@ -320,7 +320,7 @@ Run the tests with `zsh tests/run.zsh` on macOS and `pwsh tests/run.ps1` on Wind
 
 ## Release through Homebrew
 
-This repository is also the tap. The formula installs a Git tag, uses `composer.lock` to install Laravel Prompts, and links `phpd` next to `php-dev`. The current release is `v0.4.0`. `VERSION` holds the version that php-dev shows.
+This repository is also the tap. The formula installs a Git tag, uses `composer.lock` to install Laravel Prompts, and links `phpd` next to `php-dev`. The current release is `v0.4.1`. `VERSION` holds the version that php-dev shows.
 
 To publish a new release, for example `0.1.1`:
 

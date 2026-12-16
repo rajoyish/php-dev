@@ -119,6 +119,13 @@ function logNames(?string $stack): array
 
 $back = static fn (): string => $i('back') . 'Back to the main menu';
 
+// The header: name, version and what php-dev does, shown once when the menu opens.
+$color = getenv('NO_COLOR') === false;
+$shade = static fn (string $text, int $code): string => $color ? "\e[38;5;{$code}m$text\e[39m" : $text;
+echo "\n  " . ($color ? "\e[1m" : '') . $shade('PHP DEV', 104) . ($color ? "\e[22m" : '') . " 🐘\n"
+    . '  ' . $shade("v$version", 246) . "\n"
+    . '  ' . $shade('Switch local PHP stacks and run Laravel project commands', 246) . "\n\n";
+
 while (true) {
     $status = stackStatus($root);
     $stack = $status['stack'] ?? null;
@@ -135,7 +142,7 @@ while (true) {
     $site = currentSite();
     $project = $isLaravel || $composer ? basename((string) getcwd()) : null;
 
-    $title = $i('php') . 'php-dev ' . $version . ' · ' . $dot . ($stack ? ucfirst($stack) : 'no stack')
+    $title = $i('php') . 'php-dev · ' . $dot . ($stack ? ucfirst($stack) : 'no stack')
         . ($issues > 0 ? " · $issues " . ($issues === 1 ? 'issue' : 'issues') : '')
         . ($project ? ' · ' . $i($isLaravel ? 'laravel' : 'folder') . $project : '');
 

@@ -240,7 +240,11 @@ $version = (Get-Content "$root\VERSION" -Raw).Trim()
 if ($version -match '^\d+\.\d+\.\d+$') { Pass 'VERSION holds a version number' } else { Fail 'VERSION holds a version number' $version }
 $outs = foreach ($a in 'version', '--version', '-V') { ((& "$root\bin\php-dev.ps1" $a) -join "`n").Trim() }
 if (@($outs | Where-Object { $_ -ne "php-dev $version" }).Count -eq 0) { Pass 'version, --version and -V print the version' } else { Fail 'version, --version and -V print the version' ($outs -join "`n") }
-Expect 'help starts with the version' ((& "$root\bin\php-dev.ps1" --help) -join "`n") "php-dev $version"
+$help = (& "$root\bin\php-dev.ps1" --help) -join "`n"
+if ($help.StartsWith("PHP DEV 🐘`nv$version`nSwitch local PHP stacks and run Laravel project commands`n")) { Pass 'help starts with the header' } else { Fail 'help starts with the header' $help }
+$out = Invoke-Sandbox flock x x flock ". '$root\windows\menu.ps1'; Write-DeHeader"
+Expect 'the menu header has the name' $out '  PHP DEV 🐘'
+Expect 'the menu header has the version' $out "  v$version`n  Switch local PHP stacks and run Laravel project commands"
 & "$root\bin\php-dev.ps1" version extra 2>$null | Out-Null; if ($LASTEXITCODE -eq 2) { Pass 'version takes no arguments' } else { Fail 'version takes no arguments' }
 Expect 'the Homebrew formula has the same version' (Get-Content "$root\Formula\php-dev.rb" -Raw) "version `"$version`""
 $out = Invoke-Sandbox herd 'Herd (pid 1)' 'DBngin (pid 2)' herd 'Invoke-DeDoctor | Out-Null' -Env (@{ PHP_DEV_PROFILE = "$tmp\no-profile.ps1" })

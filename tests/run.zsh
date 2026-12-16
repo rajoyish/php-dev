@@ -157,7 +157,9 @@ version=$(<$root/VERSION)
 for a in version --version -V; do
   [[ $($root/bin/php-dev $a) == "php-dev $version" ]] && pass "$a prints the version" || fail "$a prints the version" "$($root/bin/php-dev $a)"
 done
-expect 'help starts with the version' "$($root/bin/php-dev --help)" "php-dev $version"
+[[ $($root/bin/php-dev --help) == "PHP DEV 🐘"$'\n'"v$version"$'\n'"Switch local PHP stacks and run Laravel project commands"$'\n'* ]] \
+  && pass 'help starts with the header' || fail 'help starts with the header' "$($root/bin/php-dev --help | head -n 4)"
+expect 'the menu shows the header' "$(<$root/src/menu.php)" "Switch local PHP stacks and run Laravel project commands"
 $root/bin/php-dev version extra >/dev/null 2>&1; (( $? == 2 )) && pass 'version takes no arguments' || fail 'version takes no arguments'
 expect 'the Homebrew formula has the same version' "$(<$root/Formula/php-dev.rb)" "version \"$version\""
 out=$(sandbox herd 'Herd (pid 1)' 'DBngin (pid 2)' herd -- devenv-doctor)

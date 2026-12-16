@@ -4,7 +4,9 @@ repo_root=${0:A:h:h}
 version=$(<"$repo_root/VERSION" 2>/dev/null)
 
 show_help() {
-  print -r -- "php-dev ${version:-unknown}"
+  print -r -- 'PHP DEV 🐘'
+  print -r -- "v${version:-unknown}"
+  print -r -- 'Switch local PHP stacks and run Laravel project commands'
   print
   cat <<'EOF'
 Usage: php-dev <command> [arguments]
