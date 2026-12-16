@@ -10,6 +10,7 @@ local -a commands=(
   'toggle:Switch to the stack that is not active'
   'mysql:Inspect or switch MySQL'
   'icons:Show or save the icon style'
+  'version:Show the php-dev version'
   'logs:Show the active stack'"'"'s service logs'
   'sites:List the parked sites'
   'open:Open a site in the browser'

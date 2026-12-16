@@ -30,6 +30,8 @@ typeset -g _DE_FLOCK_API="http://127.0.0.1:53531"
 typeset -g _DE_DBNGIN_DIR="$HOME/Library/Application Support/com.tinyapp.DBngin/Engines/mysql"
 typeset -g _DE_RESOLVER="/etc/resolver/test"
 
+typeset -g _DE_VERSION=$(<"${${(%):-%x}:A:h:h}/VERSION" 2>/dev/null)
+
 source "${${(%):-%x}:A:h}/icons.zsh"
 
 # ── small helpers ────────────────────────────────────────────────────────────

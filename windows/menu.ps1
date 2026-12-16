@@ -222,7 +222,7 @@ function Invoke-DeMenu {
     $siteHost = if ($site) { Get-DeSiteHost $site $stack } else { '' }
     $project = if ($isLaravel -or $composer) { Split-Path $cwd -Leaf } else { '' }
 
-    $title = "$($i.php)php-dev · $dot$(if ($stack) { Get-DeTitle $stack } else { 'no stack' })" +
+    $title = "$($i.php)php-dev $($PD.Version) · $dot$(if ($stack) { Get-DeTitle $stack } else { 'no stack' })" +
       $(if ($issues) { " · $issues $(if ($issues -eq 1) { 'issue' } else { 'issues' })" } else { '' }) +
       $(if ($project) { " · $(if ($isLaravel) { $i.laravel } else { $i.folder })$project" } else { '' })
 

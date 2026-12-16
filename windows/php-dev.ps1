@@ -4,7 +4,11 @@
 $ErrorActionPreference = 'Continue'
 [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
 
+$version = (Get-Content -LiteralPath (Join-Path (Split-Path $PSScriptRoot -Parent) 'VERSION') -Raw -ErrorAction SilentlyContinue)
+$version = if ($version) { $version.Trim() } else { 'unknown' }
+
 function Show-PhpDevHelp {
+  [Console]::Out.Write("php-dev $version`n`n")
   [Console]::Out.Write(@'
 Usage: php-dev <command> [arguments]
        phpd <command> [arguments]     (short alias)
@@ -38,6 +42,7 @@ Project commands
 
 CLI settings
   icons [nerd|emoji]            Show or save php-dev's icon style (default: nerd)
+  version                       Show php-dev's version (also --version, -V)
 
 Run php-dev with no arguments to open the menu in an interactive terminal.
 
@@ -59,6 +64,10 @@ $rest = @($argv | Select-Object -Skip 1)
 $commands = 'menu', 'install', 'status', 'doctor', 'herd', 'flock', 'toggle', 'mysql', 'logs', 'icons', 'sites', 'open', 'db',
   'php', 'composer', 'artisan', 'serve', 'tinker', 'test', 'dev'
 if ($subcommand -in 'help', '-h', '--help') { Show-PhpDevHelp; exit 0 }
+if ($subcommand -cin 'version', '--version', '-V') {
+  if ($rest.Count) { Exit-PhpDevUsage "'$subcommand' takes no arguments" }
+  [Console]::Out.WriteLine("php-dev $version"); exit 0
+}
 if ($subcommand -cnotin $commands) { Exit-PhpDevUsage "unknown command '$subcommand'" }
 
 . (Join-Path $PSScriptRoot 'devenv.ps1')

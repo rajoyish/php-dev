@@ -61,7 +61,7 @@ $global:PhpDevShell.Commands = [ordered]@{
   status = 'Show stack, ports, DNS, PHP and Composer'; doctor = 'Check apps, setup and stack health'
   herd = 'Switch to Laravel Herd and DBngin MySQL'; flock = 'Switch to Flock and Flock MySQL'
   toggle = 'Switch to the stack that is not active'; mysql = 'Inspect or switch MySQL'
-  icons = 'Show or save the icon style'; logs = "Show the active stack's service logs"
+  icons = 'Show or save the icon style'; version = 'Show the php-dev version'; logs = "Show the active stack's service logs"
   sites = 'List the parked sites'; open = 'Open a site in the browser'; db = 'Open a MySQL shell'
   php = 'Run PHP from the selected stack'; composer = 'Run Composer from the selected stack'
   artisan = 'Run Artisan in this project'; serve = 'Run artisan serve'; tinker = 'Run artisan tinker'

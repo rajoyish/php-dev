@@ -1,6 +1,11 @@
 #!/bin/zsh -f
 
+repo_root=${0:A:h:h}
+version=$(<"$repo_root/VERSION" 2>/dev/null)
+
 show_help() {
+  print -r -- "php-dev ${version:-unknown}"
+  print
   cat <<'EOF'
 Usage: php-dev <command> [arguments]
        phpd <command> [arguments]     (short alias)
@@ -34,6 +39,7 @@ Project commands
 
 CLI settings
   icons [nerd|emoji]            Show or save php-dev's icon style (default: nerd)
+  version                       Show php-dev's version (also --version, -V)
 
 Run php-dev with no arguments to open the menu in an interactive terminal.
 EOF
@@ -52,10 +58,12 @@ if (( $# == 0 )); then
   fi
 fi
 
-repo_root=${0:A:h:h}
 subcommand=$1
 case $subcommand in
   help|-h|--help) show_help; exit 0 ;;
+  version|--version|-V)
+    (( $# == 1 )) || usage_error "'$subcommand' takes no arguments"
+    print -r -- "php-dev ${version:-unknown}"; exit 0 ;;
   menu|install|status|doctor|herd|flock|toggle|mysql|logs|icons|sites|open|db|php|composer|artisan|serve|tinker|test|dev) shift ;;
   *) usage_error "unknown command '$subcommand'" ;;
 esac

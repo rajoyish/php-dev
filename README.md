@@ -234,6 +234,7 @@ php-dev mysql migrate flock kharidai   # copy one database without switching
 | `menu` | Open the interactive menu. |
 | `install` | Add or update the managed block in your Zsh startup file. |
 | `icons [nerd\|emoji]` | Show or save php-dev’s icon style. Nerd Font is the default. |
+| `version`, `--version`, `-V` | Show php-dev’s version. The menu title, `--help` and the doctor show it too. |
 
 ## Status and doctor
 
@@ -319,12 +320,12 @@ Run the tests with `zsh tests/run.zsh` on macOS and `pwsh tests/run.ps1` on Wind
 
 ## Release through Homebrew
 
-This repository is also the tap. The formula installs a Git tag, uses `composer.lock` to install Laravel Prompts, and links `phpd` next to `php-dev`. The current release is `v0.3.0`.
+This repository is also the tap. The formula installs a Git tag, uses `composer.lock` to install Laravel Prompts, and links `phpd` next to `php-dev`. The current release is `v0.4.0`. `VERSION` holds the version that php-dev shows.
 
 To publish a new release, for example `0.1.1`:
 
 1. Commit and push your changes, and check that CI passes.
-2. In `Formula/php-dev.rb`, set the `url` tag to `v0.1.1` and `version` to `0.1.1`. Commit and push.
+2. Set the version in `VERSION` to `0.1.1`. In `Formula/php-dev.rb`, set the `url` tag to `v0.1.1` and `version` to `0.1.1`. The tests check that the two match. Commit and push.
 3. Tag that commit and push the tag:
 
    ```sh

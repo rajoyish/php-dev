@@ -11,6 +11,7 @@ use function Laravel\Prompts\confirm;
 use function Laravel\Prompts\text;
 
 $root = dirname(__DIR__);
+$version = trim((string) @file_get_contents($root . '/VERSION')) ?: 'unknown';
 $autoload = $root . '/vendor/autoload.php';
 
 if (!is_file($autoload)) {
@@ -134,7 +135,7 @@ while (true) {
     $site = currentSite();
     $project = $isLaravel || $composer ? basename((string) getcwd()) : null;
 
-    $title = $i('php') . 'php-dev · ' . $dot . ($stack ? ucfirst($stack) : 'no stack')
+    $title = $i('php') . 'php-dev ' . $version . ' · ' . $dot . ($stack ? ucfirst($stack) : 'no stack')
         . ($issues > 0 ? " · $issues " . ($issues === 1 ? 'issue' : 'issues') : '')
         . ($project ? ' · ' . $i($isLaravel ? 'laravel' : 'folder') . $project : '');
 

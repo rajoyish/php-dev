@@ -235,6 +235,19 @@ if (((& "$root\bin\phpd.ps1" --help) -join "`n") -eq $out) { Pass 'phpd is an al
 & "$root\bin\php-dev.ps1" flock --yes 2>$null | Out-Null; if ($LASTEXITCODE -eq 2) { Pass 'a switch takes only --migrate or --no-migrate' } else { Fail 'a switch takes only --migrate or --no-migrate' }
 cmd /c "`"$root\bin\php-dev.cmd`" nope" 2>$null | Out-Null; if ($LASTEXITCODE -eq 2) { Pass 'php-dev.cmd passes the exit code on' } else { Fail 'php-dev.cmd passes the exit code on' }
 
+# ── version ──
+$version = (Get-Content "$root\VERSION" -Raw).Trim()
+if ($version -match '^\d+\.\d+\.\d+$') { Pass 'VERSION holds a version number' } else { Fail 'VERSION holds a version number' $version }
+$outs = foreach ($a in 'version', '--version', '-V') { ((& "$root\bin\php-dev.ps1" $a) -join "`n").Trim() }
+if (@($outs | Where-Object { $_ -ne "php-dev $version" }).Count -eq 0) { Pass 'version, --version and -V print the version' } else { Fail 'version, --version and -V print the version' ($outs -join "`n") }
+Expect 'help starts with the version' ((& "$root\bin\php-dev.ps1" --help) -join "`n") "php-dev $version"
+& "$root\bin\php-dev.ps1" version extra 2>$null | Out-Null; if ($LASTEXITCODE -eq 2) { Pass 'version takes no arguments' } else { Fail 'version takes no arguments' }
+Expect 'the Homebrew formula has the same version' (Get-Content "$root\Formula\php-dev.rb" -Raw) "version `"$version`""
+$out = Invoke-Sandbox herd 'Herd (pid 1)' 'DBngin (pid 2)' herd 'Invoke-DeDoctor | Out-Null' -Env (@{ PHP_DEV_PROFILE = "$tmp\no-profile.ps1" })
+Expect 'doctor shows the version' $out "php-dev doctor  $version"
+$out = Invoke-Sandbox flock x x flock "`$PD.Version"
+Expect 'the menu gets the version from devenv' $out $version
+
 # ── syntax and packaging ──
 foreach ($f in Get-ChildItem "$root\windows\*.ps1", "$root\bin\*.ps1", "$root\tests\*.ps1") {
   $errors = $null

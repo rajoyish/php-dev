@@ -152,6 +152,16 @@ expect 'help lists doctor' "$out" 'doctor [--fix]'
 $root/bin/php-dev nope >/dev/null 2>&1; (( $? == 2 )) && pass 'unknown commands exit 2' || fail 'unknown commands exit 2'
 $root/bin/php-dev status --nope >/dev/null 2>&1; (( $? == 2 )) && pass 'status rejects unknown options' || fail 'status rejects unknown options'
 $root/bin/php-dev mysql nope >/dev/null 2>&1; (( $? == 2 )) && pass 'mysql rejects unknown actions' || fail 'mysql rejects unknown actions'
+version=$(<$root/VERSION)
+[[ $version == <->.<->.<-> ]] && pass 'VERSION holds a version number' || fail 'VERSION holds a version number' "$version"
+for a in version --version -V; do
+  [[ $($root/bin/php-dev $a) == "php-dev $version" ]] && pass "$a prints the version" || fail "$a prints the version" "$($root/bin/php-dev $a)"
+done
+expect 'help starts with the version' "$($root/bin/php-dev --help)" "php-dev $version"
+$root/bin/php-dev version extra >/dev/null 2>&1; (( $? == 2 )) && pass 'version takes no arguments' || fail 'version takes no arguments'
+expect 'the Homebrew formula has the same version' "$(<$root/Formula/php-dev.rb)" "version \"$version\""
+out=$(sandbox herd 'Herd (pid 1)' 'DBngin (pid 2)' herd -- devenv-doctor)
+expect 'doctor shows the version' "$out" "php-dev doctor  $version"
 $root/bin/php-dev mysql migrate >/dev/null 2>&1; (( $? == 2 )) && pass 'mysql migrate needs a target' || fail 'mysql migrate needs a target'
 $root/bin/php-dev flock --yes >/dev/null 2>&1; (( $? == 2 )) && pass 'a switch takes only --migrate or --no-migrate' || fail 'a switch takes only --migrate or --no-migrate'
 

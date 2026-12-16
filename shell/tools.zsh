@@ -30,7 +30,7 @@ devenv-doctor() {
     *) _de_err "usage: php-dev doctor [--fix]"; return 2 ;;
   esac
 
-  _de_p "$_DE_I[doctor]%Bphp-dev doctor%b"
+  _de_p "$_DE_I[doctor]%Bphp-dev doctor%b  %F{8}${_DE_VERSION:-unknown version}%f"
   print
   _de_p "$_DE_I[apps]%BApps%b"
   print

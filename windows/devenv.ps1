@@ -44,6 +44,8 @@ $PD = @{
   NoColor       = [bool]$env:NO_COLOR -or [Console]::IsOutputRedirected
 }
 if (-not $PD.HerdApp) { $PD.HerdApp = Join-Path $env:ProgramFiles 'Herd\Herd.exe' }
+$PD.Version = (Get-Content -LiteralPath (Join-Path $PD.Root 'VERSION') -Raw -ErrorAction SilentlyContinue)
+$PD.Version = if ($PD.Version) { $PD.Version.Trim() } else { 'unknown' }
 
 # ── output ───────────────────────────────────────────────────────────────────
 

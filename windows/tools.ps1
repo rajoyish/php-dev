@@ -34,7 +34,7 @@ function Invoke-DeDoctor([string]$Option) {
     default { Write-DeErr 'usage: php-dev doctor [--fix]'; return 2 }
   }
 
-  Write-DeLine "$($PD.I.doctor)$(Format-DeBold 'php-dev doctor')"
+  Write-DeLine "$($PD.I.doctor)$(Format-DeBold 'php-dev doctor')  $(Format-DeColor gray $PD.Version)"
   Write-DeLine ''
   Write-DeLine "$($PD.I.apps)$(Format-DeBold 'Apps')"
   Write-DeLine ''
