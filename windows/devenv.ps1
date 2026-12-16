@@ -36,6 +36,7 @@ $PD = @{
   FlockBin      = Join-Path $env:APPDATA 'Flock\bin'
   FlockCli      = Join-Path $env:APPDATA 'Flock\bin\flock.exe'
   FlockApi      = 'http://127.0.0.1:53531'
+  FlockTask     = 'Flock Daemon'
   DbnginHome    = Join-Path $env:LOCALAPPDATA 'com.tinyapp.DBngin'
   DbnginApp     = Join-Path $env:APPDATA 'DBngin\dbngin-go.exe'
   Hosts         = Join-Path $env:SystemRoot 'System32\drivers\etc\hosts'
@@ -140,6 +141,16 @@ function Wait-DePort([int]$Port, [string]$Want, [int]$Seconds = 20) {
   $false
 }
 
+# Wait-DePortFreeOf <port> <owner> [seconds]: true once <owner> no longer
+# listens on the port (it may be free, or already the other stack's).
+function Wait-DePortFreeOf([int]$Port, [string]$Owner, [int]$Seconds = 20) {
+  for ($i = 0; $i -lt $Seconds * 4; $i++) {
+    if ((Get-DePortOwner $Port) -notlike "$Owner*") { return $true }
+    Start-Sleep -Milliseconds 250
+  }
+  $false
+}
+
 function Test-DeProcess([string]$Name) { [bool](Get-Process -Name $Name -ErrorAction SilentlyContinue) }
 
 # Run a program on this console (not through the PowerShell pipeline, so it
@@ -236,6 +247,7 @@ function Get-DeDbngin {
     Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
   [pscustomobject]@{
     Name        = $engine.Name
+    Type        = $engine.Type
     Version     = $engine.Version
     Port        = [int]($engine.Port | ForEach-Object { if ($_) { $_ } else { 3306 } })
     DataDir     = $engine.DBPath
@@ -333,7 +345,7 @@ function Stop-DeFlock {
   # flock stop keeps the daemon and its services off (also at login) until flock start.
   if (Test-Path -LiteralPath $PD.FlockCli) { Invoke-DeQuiet $PD.FlockCli @('stop') | Out-Null }
   Stop-Process -Name FlockTray -ErrorAction SilentlyContinue
-  if (-not (Wait-DePort 80 down 15)) { Write-DeErr 'Port 80 still busy after stopping Flock'; return $false }
+  if (-not (Wait-DePortFreeOf 80 Flock 15)) { Write-DeErr 'Port 80 still busy after stopping Flock'; return $false }
   Write-DeOk 'Flock stopped'
   $true
 }
@@ -345,20 +357,37 @@ function Stop-DeHerd {
     Get-Process -Name Herd -ErrorAction SilentlyContinue | Stop-Process -ErrorAction SilentlyContinue
   }
   Stop-DeDbngin | Out-Null
-  if (-not (Wait-DePort 80 down 10)) {
+  # Port 80 may already be Flock's (switching to the stack that is active).
+  if (-not (Wait-DePortFreeOf 80 Herd 10)) {
     # Herd's nginx and php-cgi outlive the app when herd stop can't reach it.
     Get-Process -Name nginx, php-cgi -ErrorAction SilentlyContinue |
       Where-Object { (Get-DeProcessOwner $_) -eq 'Herd' } | Stop-Process -Force -ErrorAction SilentlyContinue
-    if (-not (Wait-DePort 80 down 5)) { Write-DeErr 'Port 80 still busy after stopping Herd'; return $false }
+    if (-not (Wait-DePortFreeOf 80 Herd 5)) { Write-DeErr 'Port 80 still busy after stopping Herd'; return $false }
   }
-  if (-not (Wait-DePort 3306 down 10)) { Write-DeWarn 'Port 3306 still busy (DBngin MySQL)' }
+  if (-not (Wait-DePortFreeOf 3306 DBngin 10)) { Write-DeWarn 'Port 3306 still busy (DBngin MySQL)' }
   Write-DeOk 'Herd + DBngin MySQL stopped'
   $true
 }
 
+# flock stop disables the "Flock Daemon" scheduled task, and flock start (1.3.0)
+# runs it without enabling it again, so it fails with "the task is disabled".
+# The task belongs to the user, so enabling it needs no elevation.
+function Enable-DeFlockTask {
+  $task = Get-ScheduledTask -TaskName $PD.FlockTask -ErrorAction SilentlyContinue
+  if ($task -and $task.State -eq 'Disabled') {
+    $task | Enable-ScheduledTask -ErrorAction SilentlyContinue | Out-Null
+  }
+}
+
 function Start-DeFlock {
   Write-DeSay 'Starting Flock…'
-  Invoke-DeQuiet $PD.FlockCli @('start') | Out-Null
+  Enable-DeFlockTask
+  $out = & $PD.FlockCli start 2>&1 | ForEach-Object { "$_" }
+  if ($LASTEXITCODE -ne 0) {
+    $why = ($out | Where-Object { $_ -match '\S' } | Select-Object -Last 1)
+    Write-DeErr "flock start failed$(if ($why) { ": $($why -replace '^Error:\s*', '')" })"
+    return $false
+  }
   if (Test-Path -LiteralPath $PD.FlockApp) { Start-Process -FilePath $PD.FlockApp | Out-Null }
   if (-not (Wait-DePort 80 up 30)) { Write-DeErr "Flock didn't come up (see: flock logs daemon)"; return $false }
 
@@ -583,7 +612,9 @@ function Invoke-DeMysqlStatus {
 
 # ── main command ─────────────────────────────────────────────────────────────
 
-function Invoke-DeSwitch([string]$Target) {
+# Invoke-DeSwitch <herd|flock|toggle> [yes|ask|no]: the second argument says
+# whether to copy the MySQL databases of the stack being left to the new one.
+function Invoke-DeSwitch([string]$Target, [string]$Migrate = 'no') {
   $current = Get-DeActive
   if ($Target -eq 'toggle') { $Target = if ($current -eq 'herd') { 'flock' } else { 'herd' } }
 
@@ -598,6 +629,11 @@ function Invoke-DeSwitch([string]$Target) {
   if (-not (Test-Path -LiteralPath $PD.Sites -PathType Container)) { Write-DeWarn "$(Format-DePath $PD.Sites) isn't available" }
 
   Write-DeLine "$($PD.I.switch)$(Format-DeBold "Switching to $(Get-DeTitle $Target)")"
+  # Dump the databases while the old stack's MySQL still runs; import them once the new one is up.
+  $copy = $null
+  if ($Migrate -ne 'no' -and $current -in 'herd', 'flock' -and $current -ne $Target) {
+    $copy = Start-DeMysqlCopy (Get-DeMysqlSideOf $current) $Migrate
+  }
   if ($Target -eq 'herd') {
     if (-not (Stop-DeFlock)) { return 1 }
     if (-not (Start-DeHerd)) { return 1 }
@@ -605,43 +641,45 @@ function Invoke-DeSwitch([string]$Target) {
     if (-not (Stop-DeHerd)) { return 1 }
     if (-not (Start-DeFlock)) { return 1 }
   }
+  $copyFailed = if ($copy) { Complete-DeMysqlCopy $copy } else { 0 }
 
   Set-DeActive $Target
   if (Update-DeUserPath $Target) { Write-DeOk "User PATH now puts $(Get-DeTitle $Target)'s PHP first" }
   Set-DeProcessPath $Target
   Write-DeLine ''
-  Invoke-DeStatus
+  $code = Invoke-DeStatus
+  if ($copyFailed) { 1 } else { $code }
+}
+
+# Give port 3306 to DBngin or Flock's MySQL. True when it is up.
+function Set-DeMysql([string]$Side) {
+  if ($Side -eq 'dbngin') {
+    $db = Get-DeFlockDb
+    if ((Get-DePortOwner $db.Port) -like 'Flock*' -and -not (Invoke-DeFlockService $db.Name stop)) {
+      Write-DeWarn "Couldn't stop Flock's $($db.Name); stop it in the Flock app"
+    }
+    Wait-DePortFreeOf 3306 Flock 10 | Out-Null
+    if (-not (Start-DeDbngin)) { return $false }
+  } else {
+    Stop-DeDbngin | Out-Null
+    $db = Get-DeFlockDb
+    if (-not (Invoke-DeFlockService $db.Name start)) {
+      Write-DeWarn "Couldn't start Flock's $($db.Name); is Flock running?"
+      return $false
+    }
+  }
+  Wait-DePort 3306 up 30
 }
 
 # MySQL-only switch, without touching the web stack
 function Invoke-DeSwitchMysql([string]$Action) {
-  switch ($Action) {
-    'dbngin' {
-      $db = Get-DeFlockDb
-      if ((Get-DePortOwner $db.Port) -like 'Flock*' -and -not (Invoke-DeFlockService $db.Name stop)) {
-        Write-DeWarn "Couldn't stop Flock's $($db.Name); stop it in the Flock app"
-      }
-      Wait-DePort 3306 down 10 | Out-Null
-      if (-not (Start-DeDbngin)) { return (Invoke-DeMysqlStatus) }
-    }
-    'flock' {
-      Stop-DeDbngin | Out-Null
-      $db = Get-DeFlockDb
-      if (-not (Invoke-DeFlockService $db.Name start)) {
-        Write-DeWarn "Couldn't start Flock's $($db.Name); is Flock running?"
-        return (Invoke-DeMysqlStatus)
-      }
-    }
-    default {
-      $next = if ((Get-DePortOwner 3306) -like 'DBngin*') { 'flock' } else { 'dbngin' }
-      return (Invoke-DeSwitchMysql $next)
-    }
-  }
-  Wait-DePort 3306 up 30 | Out-Null
+  if ($Action -notin 'dbngin', 'flock') { $Action = if ((Get-DePortOwner 3306) -like 'DBngin*') { 'flock' } else { 'dbngin' } }
+  Set-DeMysql $Action | Out-Null
   Invoke-DeMysqlStatus
 }
 
 . (Join-Path $PSScriptRoot 'tools.ps1')
+. (Join-Path $PSScriptRoot 'mysql.ps1')
 
 # First run: record whichever stack is actually serving right now.
 if (-not (Test-Path -LiteralPath $PD.StateFile) -and -not $env:PHP_DEV_NO_DETECT) {

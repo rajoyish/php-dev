@@ -174,7 +174,7 @@ Run `php-dev` (or `phpd`) with no arguments in a terminal to open the menu. Use 
 - **Descriptions:** every command has a bold label and a short gray description, with a blank line between commands. Submenus use the same layout. In a short terminal, the list scrolls and shows `↑ more` and `↓ more`.
 - **Project commands first:** inside a project you get open the site, run the tests, Tinker, `composer dev`, a MySQL shell, and `artisan serve` above the stack commands. Laravel-only commands appear only in Laravel projects.
 - **Back to the main menu:** after a command finishes, choose **Back to the main menu** or **Exit**. Every submenu also has a Back option. Ctrl+C stops a running command, such as `logs -f`, `composer dev` or `artisan serve`, and returns you to the menu. In the menu itself, Ctrl+C exits.
-- **Confirmation:** stack and MySQL switches ask before restarting services. After the doctor finds stack issues, the menu offers to fix them.
+- **Confirmation:** stack and MySQL switches ask before restarting services. A stack switch also asks whether to copy your databases to the new stack. **Manage MySQL** can copy them without switching. After the doctor finds stack issues, the menu offers to fix them.
 - **CLI settings:** **CLI settings: change the icon style** sits apart from the stack commands, just above Exit, because it configures php-dev itself.
 
 The menu uses [Laravel Prompts](https://laravel.com/docs/prompts), extended in `src/MenuPrompt.php` for descriptions and spacing.
@@ -189,9 +189,26 @@ Every command works as `php-dev <command>` or `phpd <command>`. Run `php-dev --h
 | --- | --- |
 | `status [--json]` | Show the saved stack, service ports, DNS, PHP and Composer, and how to fix any mismatch. `--json` is for scripts and prompt segments. |
 | `doctor [--fix]` | Check the apps, Zsh setup and stack. `--fix` repairs the stack by reapplying it. |
-| `herd`, `flock`, `toggle` | Switch the full stack: web, DNS and MySQL. Herd and DBngin start in parallel, and a spinner shows while ports open. |
+| `herd`, `flock`, `toggle` `[--migrate\|--no-migrate]` | Switch the full stack: web, DNS and MySQL. Herd and DBngin start in parallel, and a spinner shows while ports open. `--migrate` also copies your databases to the new stack’s MySQL. In a terminal, php-dev asks; in scripts, it copies only with `--migrate`. See [Copy databases between stacks](#copy-databases-between-stacks). |
 | `mysql [status\|dbngin\|flock\|toggle]` | Show which MySQL service owns port 3306, or switch MySQL on its own. |
+| `mysql migrate <dbngin\|flock> [database ...]` | Copy every database, or the ones you name, into DBngin or Flock MySQL without switching the stack. Port 3306 goes back to the server that had it. |
 | `logs [name] [-f] [-n lines]` | List the active stack’s service logs, or show one. `-f` follows new lines. |
+
+### Copy databases between stacks
+
+DBngin MySQL and Flock MySQL both use port 3306, so only one runs at a time, and each keeps its own databases. When you switch stacks, php-dev can bring your databases along:
+
+```sh
+php-dev flock --migrate     # switch to Flock and copy DBngin's databases into Flock MySQL
+php-dev herd --migrate      # and back, copying Flock's databases into DBngin
+php-dev mysql migrate flock kharidai   # copy one database without switching
+```
+
+- **What is copied:** every database except the system ones (`mysql`, `information_schema`, `performance_schema`, `sys`, and an empty `test`). Tables, data, views, triggers, stored routines and events are included. Users and grants are not; both servers use `root` with no password.
+- **Databases the target already has:** they are replaced, because the stack you are leaving has the latest data. php-dev first saves the target’s copy. If an import fails, php-dev puts that saved copy back.
+- **MySQL and MariaDB:** Flock may run MariaDB. php-dev rewrites MySQL 8+ collations (`utf8mb4_0900_*`) and MySQL-only version comments for MariaDB, and MariaDB-only lines for MySQL. Rows of data are not changed. A MySQL `JSON` column becomes `LONGTEXT` with a JSON check in MariaDB, and stays that way when copied back.
+- **Where the files go:** each copy keeps its dumps, and the replaced copies, in `~/.config/devenv/mysql-copies/<time>-<from>-to-<to>/` (`~\.config\devenv\mysql-copies\` on Windows). php-dev keeps the 10 newest copies.
+- **Tools:** php-dev uses the dump and client programs that come with DBngin and Flock, so you don’t need to install a MySQL client.
 
 ### Sites
 
@@ -257,7 +274,7 @@ The managed block in your Zsh startup file:
 
 - Puts php-dev’s `bin/` first on your PATH, so `php-dev` and `phpd` are available.
 - Puts the selected stack’s PHP and Composer on your PATH, and updates it at each prompt after a switch.
-- Registers Tab completion for both commands: commands, MySQL actions, icon styles, site names, log names and Artisan commands.
+- Registers Tab completion for both commands: commands, MySQL actions, `--migrate`, icon styles, site names, log names and Artisan commands.
 - Keeps the older shortcuts: `use-herd`, `use-flock`, `devswitch`, `devstatus`, `use-dbngin` and `use-flock-mysql`.
 
 ## Configuration

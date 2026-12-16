@@ -179,7 +179,7 @@ while (true) {
         'status' => 'Check which stack owns the ports, DNS, PHP and Composer',
         'doctor' => 'Find problems with the apps, Zsh setup and stack, and offer fixes',
         'stack' => 'Swap between Laravel Herd and Flock (restarts local services)',
-        'mysql' => 'Check or switch between DBngin MySQL and Flock MySQL',
+        'mysql' => 'Check, switch or copy databases between DBngin MySQL and Flock MySQL',
         'sites' => "List the projects in $sitesDir with their .test URLs",
         'logs' => "Read or follow the active stack's service logs",
         'icons' => "Choose Nerd Font or emoji icons for php-dev's own output",
@@ -210,6 +210,15 @@ while (true) {
             }
 
             $arguments = [$target];
+
+            if ($target !== $stack) {
+                $to = $target === 'herd' ? 'DBngin MySQL' : 'Flock MySQL';
+                $arguments[] = confirm(
+                    "Copy the MySQL databases to $to too?",
+                    default: true,
+                    hint: 'Databases it already has are replaced; their old copies are saved.',
+                ) ? '--migrate' : '--no-migrate';
+            }
             break;
 
         case 'mysql':
@@ -217,16 +226,34 @@ while (true) {
                 'status' => $i('status') . 'Show MySQL status',
                 'dbngin' => $i('switch') . 'Switch to DBngin MySQL',
                 'flock' => $i('switch') . 'Switch to Flock MySQL',
+                'to_flock' => $i('db') . 'Copy databases from DBngin to Flock MySQL',
+                'to_dbngin' => $i('db') . 'Copy databases from Flock MySQL to DBngin',
                 'back' => $back(),
             ], [
                 'status' => 'See which service owns port 3306',
                 'dbngin' => 'Stop Flock MySQL and start the DBngin instance',
                 'flock' => 'Stop DBngin and start Flock MySQL',
+                'to_flock' => 'Replaces databases Flock already has; their old copies are saved',
+                'to_dbngin' => 'Replaces databases DBngin already has; their old copies are saved',
                 'back' => 'Return without changing MySQL',
             ]);
 
-            if ($mysql === 'back'
-                || ($mysql !== 'status' && !confirm('Switch the local MySQL service?', default: false))) {
+            if ($mysql === 'back') {
+                continue 2;
+            }
+
+            if (str_starts_with((string) $mysql, 'to_')) {
+                $to = substr((string) $mysql, 3);
+
+                if (!confirm('Copy every database to ' . ($to === 'flock' ? 'Flock MySQL' : 'DBngin') . '? This restarts MySQL.', default: false)) {
+                    continue 2;
+                }
+
+                array_push($arguments, 'migrate', $to);
+                break;
+            }
+
+            if ($mysql !== 'status' && !confirm('Switch the local MySQL service?', default: false)) {
                 continue 2;
             }
 

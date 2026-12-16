@@ -129,6 +129,36 @@ Expect 'a parked directory is recognised' $out 'True'
 $out = Invoke-Sandbox flock x x flock '$p = [pscustomobject]@{ Path = "$($PD.FlockHome)\bin\flockd.exe"; ProcessName = "flockd"; Id = 9 }; Get-DeProcessOwner $p; $p = [pscustomobject]@{ Path = "$($PD.DbnginHome)\Binaries\mysql\9\bin\mysqld.exe"; ProcessName = "mysqld"; Id = 9 }; Get-DeProcessOwner $p'
 Expect 'port owners are named by app' $out "Flock`nDBngin"
 
+# ── MySQL copies ──
+$out = Invoke-Sandbox flock x x flock @'
+$lines = @(
+  'CREATE DATABASE /*!32312 IF NOT EXISTS*/ `a` /*!40100 DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci */ /*!80016 DEFAULT ENCRYPTION=''N'' */;'
+  '  `slug` varchar(9) COLLATE utf8mb4_0900_bin, `t` varchar(9) COLLATE utf8mb4_de_pb_0900_as_cs,'
+  'INSERT INTO `t` VALUES (''utf8mb4_0900_ai_ci /*!80016 x */'');'
+  '/*!80000 SET @x = 1 */;'
+)
+foreach ($l in $lines) { "[$(Convert-DeDumpLine $l mariadb)]" }
+'@
+Expect 'MySQL 8+ collations become MariaDB ones' $out 'COLLATE utf8mb4_unicode_ci */ ;]'
+Expect 'utf8mb4_0900_bin becomes utf8mb4_bin' $out '`slug` varchar(9) COLLATE utf8mb4_bin, `t` varchar(9) COLLATE utf8mb4_unicode_ci,'
+Expect 'rows of data are left alone' $out "INSERT INTO ``t`` VALUES ('utf8mb4_0900_ai_ci /*!80016 x */');"
+Expect 'a line left with only ; is dropped' $out '[]'
+Refute 'MySQL-only version comments go for MariaDB' $out 'ENCRYPTION'
+
+$out = Invoke-Sandbox flock x x flock @'
+$lines = @(
+  '/*M!999999\- enable the sandbox mode */ '
+  '/*!40101 SET NAMES utf8mb4 */;'
+  '/*!100616 SET @OLD_NOTE_VERBOSITY=@@NOTE_VERBOSITY, NOTE_VERBOSITY=0 */;'
+)
+foreach ($l in $lines) { $c = Convert-DeDumpLine $l mysql; if ($null -eq $c) { '<dropped>' } else { "[$c]" } }
+'@
+Expect "mariadb-dump's sandbox line is dropped for MySQL" $out "<dropped>`n[/*!40101 SET NAMES utf8mb4 */;]`n<dropped>"
+
+$out = Invoke-Sandbox flock x x flock '"$(Get-DeMysqlSideOf herd) $(Get-DeMysqlSideOf flock) $(Get-DeOtherSide dbngin) $(Get-DeOtherSide flock)"; (Get-DeMysqlServer flock).Label; (Get-DeMysqlServer dbngin).Label'
+Expect 'each stack has its MySQL side' $out 'dbngin flock flock dbngin'
+Expect "copies name Flock's MySQL by its service" $out "Flock MariaDB`nDBngin MySQL"
+
 # ── PATH ──
 $out = Invoke-Sandbox flock x x flock '$PD.HerdBin = "C:\h"; $PD.FlockBin = "C:\f"; Get-DeOrderedPath "C:\a;C:\f\;C:\h;C:\b" herd; Get-DeOrderedPath "C:\a;C:\b" flock; Get-DeOrderedPath (Get-DeOrderedPath "C:\a;C:\h" flock) flock'
 Expect "the active stack's bin goes first, the other stays" $out 'C:\h;C:\f;C:\a;C:\b'
@@ -190,6 +220,9 @@ try {
 $out = (pwsh -NoProfile -NonInteractive -Command ". '$root\windows\profile.ps1'; `$l = 'phpd mysql d'; (TabExpansion2 `$l `$l.Length).CompletionMatches.CompletionText; `$l = 'php-dev sta'; (TabExpansion2 `$l `$l.Length).CompletionMatches.CompletionText" 2>&1) -join "`n"
 Expect 'completion offers MySQL actions' $out 'dbngin'
 Expect 'completion offers commands' $out 'status'
+$out = (pwsh -NoProfile -NonInteractive -Command ". '$root\windows\profile.ps1'; `$l = 'phpd flock --'; (TabExpansion2 `$l `$l.Length).CompletionMatches.CompletionText; `$l = 'phpd mysql migrate '; (TabExpansion2 `$l `$l.Length).CompletionMatches.CompletionText" 2>&1) -join "`n"
+Expect 'completion offers --migrate after a switch' $out '--migrate'
+Expect 'completion offers migrate targets' $out "flock`ndbngin"
 
 # ── CLI ──
 $out = (& "$root\bin\php-dev.ps1" --help) -join "`n"
@@ -198,6 +231,8 @@ if (((& "$root\bin\phpd.ps1" --help) -join "`n") -eq $out) { Pass 'phpd is an al
 & "$root\bin\php-dev.ps1" nope 2>$null | Out-Null; if ($LASTEXITCODE -eq 2) { Pass 'unknown commands exit 2' } else { Fail 'unknown commands exit 2' }
 & "$root\bin\php-dev.ps1" status --nope 2>$null | Out-Null; if ($LASTEXITCODE -eq 2) { Pass 'status rejects unknown options' } else { Fail 'status rejects unknown options' }
 & "$root\bin\php-dev.ps1" mysql nope 2>$null | Out-Null; if ($LASTEXITCODE -eq 2) { Pass 'mysql rejects unknown actions' } else { Fail 'mysql rejects unknown actions' }
+& "$root\bin\php-dev.ps1" mysql migrate 2>$null | Out-Null; if ($LASTEXITCODE -eq 2) { Pass 'mysql migrate needs a target' } else { Fail 'mysql migrate needs a target' }
+& "$root\bin\php-dev.ps1" flock --yes 2>$null | Out-Null; if ($LASTEXITCODE -eq 2) { Pass 'a switch takes only --migrate or --no-migrate' } else { Fail 'a switch takes only --migrate or --no-migrate' }
 cmd /c "`"$root\bin\php-dev.cmd`" nope" 2>$null | Out-Null; if ($LASTEXITCODE -eq 2) { Pass 'php-dev.cmd passes the exit code on' } else { Fail 'php-dev.cmd passes the exit code on' }
 
 # ── syntax and packaging ──

@@ -72,6 +72,14 @@ _de_flock_service() {
     "$_DE_FLOCK_API/v1/services/$1/$2" >/dev/null 2>&1
 }
 
+# Flock's MySQL-compatible service: mysql or mariadb (from its config.json)
+_de_flock_db() {
+  local config="$_DE_FLOCK_HOME/config.json"
+  if grep -q '"mysql" *:' "$config" 2>/dev/null; then print mysql
+  elif grep -q '"mariadb" *:' "$config" 2>/dev/null; then print mariadb
+  else print mysql; fi
+}
+
 _de_dbngin_plist() {
   find "$_DE_DBNGIN_DIR" -name "com.tinyapp.DBngin.mysqld-*.plist" 2>/dev/null | head -n 1
 }
@@ -123,7 +131,7 @@ _devenv_precmd() {
 
 _de_stop_flock() {
   _de_say "Stopping Flock…"
-  _de_flock_service mysql stop
+  _de_flock_service $(_de_flock_db) stop
   _de_app_running FlockBar && osascript -e 'quit app "Flock"' >/dev/null 2>&1
   sleep 0.5; pkill -x FlockBar 2>/dev/null
   # Disable so it doesn't come back (KeepAlive) or start at login while Herd is active.
@@ -156,7 +164,7 @@ _de_start_flock() {
   _de_wait_port 80 up 20     || _de_warn "Flock web server isn't listening on :80 yet"
 
   _de_say "Starting Flock MySQL…"
-  if _de_flock_service mysql start && _de_wait_port 3306 up 30; then
+  if _de_flock_service $(_de_flock_db) start && _de_wait_port 3306 up 30; then
     _de_ok "Flock MySQL on :3306"
   else
     _de_warn "Flock MySQL didn't start (try: flock services)"
@@ -391,8 +399,10 @@ mysql-status() {
 
 # ── main command ─────────────────────────────────────────────────────────────
 
+# devenv <herd|flock|toggle> [--migrate|--no-migrate]: --migrate copies the MySQL
+# databases of the stack being left to the new one; a terminal asks by default.
 devenv() {
-  local target=$1 current=$(<"$DEVENV_STATE" 2>/dev/null)
+  local target=$1 current=$(<"$DEVENV_STATE" 2>/dev/null) migrate=no
 
   case $target in
     status|"") devenv-status "${@:2}"; return ;;
@@ -400,6 +410,12 @@ devenv() {
     herd|flock) ;;
     doctor)    devenv-doctor "${@:2}"; return ;;
     *) print "usage: devenv [herd|flock|toggle|status|doctor]"; return 1 ;;
+  esac
+  case $2 in
+    --migrate)    migrate=yes ;;
+    --no-migrate) ;;
+    '')           [[ -t 0 && -t 1 ]] && migrate=ask ;;
+    *) print "usage: devenv <herd|flock|toggle> [--migrate|--no-migrate]"; return 1 ;;
   esac
 
   if [[ $target == herd && ( ! -d $_DE_HERD_APP || ! -x $_DE_HERD_CLI ) ]]; then
@@ -413,6 +429,11 @@ devenv() {
   [[ -d $DEVENV_SITES ]] || _de_warn "$DEVENV_SITES isn't available — is the eSSD mounted?"
 
   _de_p "$_DE_I[switch]%BSwitching to ${(C)target}%b"
+  # Dump the databases while the old stack's MySQL still runs; import them once the new one is up.
+  local -i copying=0 copy_failed=0
+  if [[ $migrate != no && $current == (herd|flock) && $current != $target ]]; then
+    _de_copy_start $(_de_mysql_side_of $current) $migrate && copying=1
+  fi
   if [[ $target == herd ]]; then
     _de_stop_flock || return 1
     _de_start_herd || return 1
@@ -420,12 +441,16 @@ devenv() {
     _de_stop_herd  || return 1
     _de_start_flock || return 1
   fi
+  (( copying )) && { _de_copy_finish || copy_failed=1; }
 
   mkdir -p "${DEVENV_STATE:h}"
   print -r -- "$target" >| "$DEVENV_STATE"
   _devenv_apply_path "$target"
   print
   devenv-status
+  local -i code=$?
+  (( copy_failed )) && return 1
+  return $code
 }
 
 alias use-herd='devenv herd'
@@ -433,19 +458,28 @@ alias use-flock='devenv flock'
 alias devswitch='devenv toggle'
 alias devstatus='devenv status'
 
+# _de_set_mysql <dbngin|flock>: give port 3306 to DBngin or Flock's MySQL; fails if it doesn't come up.
+_de_set_mysql() {
+  case $1 in
+    dbngin) _de_flock_service $(_de_flock_db) stop; _de_wait_port 3306 down 10
+            launchctl load "$(_de_dbngin_plist)" 2>/dev/null ;;
+    flock)  launchctl unload "$(_de_dbngin_plist)" 2>/dev/null; _de_wait_port 3306 down 10
+            _de_flock_service $(_de_flock_db) start ;;
+  esac
+  _de_wait_port 3306 up 30
+}
+
 # DB-only switch, without touching the web stack (from the old setup)
 switch-mysql() {
   case ${1:-toggle} in
-    dbngin) _de_flock_service mysql stop; _de_wait_port 3306 down 10
-            launchctl load "$(_de_dbngin_plist)" 2>/dev/null ;;
-    flock)  launchctl unload "$(_de_dbngin_plist)" 2>/dev/null; _de_wait_port 3306 down 10
-            _de_flock_service mysql start ;;
-    *)      [[ $(_de_port_owner 3306) == DBngin* ]] && switch-mysql flock || switch-mysql dbngin; return ;;
+    dbngin|flock) _de_set_mysql $1 ;;
+    *) [[ $(_de_port_owner 3306) == DBngin* ]] && _de_set_mysql flock || _de_set_mysql dbngin ;;
   esac
-  _de_wait_port 3306 up 30; mysql-status
+  mysql-status
 }
 
 source "${${(%):-%x}:A:h}/tools.zsh"
+source "${${(%):-%x}:A:h}/mysql.zsh"
 
 # ── init ─────────────────────────────────────────────────────────────────────
 

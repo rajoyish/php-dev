@@ -81,7 +81,8 @@ $global:PhpDevShell.Complete = {
       'status' { '--json' }
       'doctor' { '--fix' }
       'icons' { 'emoji', 'nerd' }
-      'mysql' { 'status', 'dbngin', 'flock', 'toggle' }
+      'mysql' { 'status', 'dbngin', 'flock', 'toggle', 'migrate' }
+      { $_ -in 'herd', 'flock', 'toggle' } { '--migrate', '--no-migrate' }
       'open' {
         $sites = if ($env:DEVENV_SITES) { $env:DEVENV_SITES } else { Join-Path $env:USERPROFILE 'Herd' }
         Get-ChildItem -LiteralPath $sites -Directory -ErrorAction SilentlyContinue | ForEach-Object { $_.Name.ToLowerInvariant() }
@@ -97,6 +98,8 @@ $global:PhpDevShell.Complete = {
       }
     }
     $candidates = foreach ($v in @($values)) { , @($v, $v) }
+  } elseif ($position -eq 2 -and $words[0] -eq 'mysql' -and $words[1] -eq 'migrate') {
+    $candidates = @(@('flock', 'copy DBngin databases into Flock MySQL'), @('dbngin', 'copy Flock MySQL databases into DBngin'))
   } elseif ($words[0] -eq 'logs') {
     $candidates = @(@('-f', 'keep printing new lines'), @('-n', 'number of lines'))
   }

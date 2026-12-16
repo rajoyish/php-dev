@@ -15,9 +15,13 @@ Usage: php-dev <command> [arguments]
 Stack commands
   status [--json]               Show stack, ports, DNS, PHP and Composer
   doctor [--fix]                Check apps, setup and stack; --fix repairs the stack
-  herd | flock | toggle         Switch the web and MySQL stack
+  herd | flock | toggle [--migrate|--no-migrate]
+                                Switch the web and MySQL stack; --migrate copies
+                                the databases too (a terminal asks by default)
   mysql [status|dbngin|flock|toggle]
                                 Inspect or switch MySQL independently
+  mysql migrate <dbngin|flock> [database ...]
+                                Copy databases into DBngin or Flock MySQL
   logs [name] [-f] [-n lines]   List or show the active stack's service logs
 
 Site commands
@@ -87,9 +91,21 @@ $code = switch ($subcommand) {
     if ($rest.Count -and -not ($rest.Count -eq 1 -and $rest[0] -eq '--fix')) { Exit-PhpDevUsage "'doctor' takes only --fix" }
     Invoke-DeDoctor @rest
   }
-  { $_ -in 'herd', 'flock', 'toggle', 'sites' } {
-    if ($rest.Count) { Exit-PhpDevUsage "'$subcommand' takes no arguments" }
-    if ($subcommand -eq 'sites') { Invoke-DeSites } else { Invoke-DeSwitch $subcommand }
+  'sites' {
+    if ($rest.Count) { Exit-PhpDevUsage "'sites' takes no arguments" }
+    Invoke-DeSites
+  }
+  { $_ -in 'herd', 'flock', 'toggle' } {
+    if ($rest.Count -gt 1 -or ($rest.Count -and $rest[0] -notin '--migrate', '--no-migrate')) {
+      Exit-PhpDevUsage "'$subcommand' takes only --migrate or --no-migrate"
+    }
+    $migrate = switch ($rest) { '--migrate' { 'yes' } '--no-migrate' { 'no' } }
+    if (-not $migrate) {
+      # In a terminal, ask whether to copy the databases (with the menu's prompts).
+      $migrate = if (Test-PhpDevInteractive) { 'ask' } else { 'no' }
+      if ($migrate -eq 'ask') { . (Join-Path $PSScriptRoot 'menu.ps1') }
+    }
+    Invoke-DeSwitch $subcommand $migrate
   }
   { $_ -in 'open', 'db' } {
     if ($rest.Count -gt 1) { Exit-PhpDevUsage "'$subcommand' takes at most one argument" }
@@ -101,8 +117,13 @@ $code = switch ($subcommand) {
     Invoke-DeIcons @rest
   }
   'mysql' {
-    if ($rest.Count -gt 1) { Exit-PhpDevUsage 'mysql takes at most one argument' }
     $action = if ($rest.Count) { $rest[0] } else { 'status' }
+    if ($action -eq 'migrate') {
+      if ($rest.Count -lt 2 -or $rest[1] -notin 'dbngin', 'flock') { Exit-PhpDevUsage "'mysql migrate' needs dbngin or flock" }
+      Invoke-DeMysqlMigrate $rest[1] @($rest | Select-Object -Skip 2)
+      break
+    }
+    if ($rest.Count -gt 1) { Exit-PhpDevUsage 'mysql takes at most one argument' }
     switch ($action) {
       'status' { Invoke-DeMysqlStatus }
       { $_ -in 'dbngin', 'flock', 'toggle' } { Invoke-DeSwitchMysql $action }

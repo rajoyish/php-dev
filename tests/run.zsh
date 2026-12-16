@@ -91,6 +91,34 @@ print -r -- $'DB_CONNECTION=mysql\nDB_DATABASE="shop" # main\nDB_PASSWORD=\x27s3
 out=$(sandbox flock x x flock -- "cd '$tmp'; _de_env_value .env DB_DATABASE; _de_env_value .env DB_PASSWORD; _de_env_value .env MISSING")
 expect '.env values lose quotes and comments' "$out" $'shop\ns3cret'
 
+# ── MySQL copies ──
+print -rl -- "CREATE DATABASE \`a\` /*!40100 DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci */ /*!80016 DEFAULT ENCRYPTION='N' */;" \
+  '  `slug` varchar(9) COLLATE utf8mb4_0900_bin,' "INSERT INTO \`t\` VALUES ('utf8mb4_0900_ai_ci /*!80016 x */');" \
+  '/*!80000 SET @x = 1 */;' > $tmp/my.sql
+php $root/src/convert-dump.php $tmp/my.sql $tmp/my.out mariadb
+out=$(<$tmp/my.out)
+expect 'MySQL 8+ collations become MariaDB ones' "$out" 'COLLATE utf8mb4_unicode_ci */ ;'
+expect 'utf8mb4_0900_bin becomes utf8mb4_bin' "$out" '`slug` varchar(9) COLLATE utf8mb4_bin,'
+expect 'rows of data are left alone' "$out" "VALUES ('utf8mb4_0900_ai_ci /*!80016 x */');"
+refute 'a line left with only ; is dropped' "$out" '@x'
+refute 'MySQL-only version comments go for MariaDB' "${out%%INSERT*}" 'ENCRYPTION'
+print -rl -- '/*M!999999\- enable the sandbox mode */ ' '/*!40101 SET NAMES utf8mb4 */;' \
+  '/*!100616 SET @OLD_NOTE_VERBOSITY=@@NOTE_VERBOSITY, NOTE_VERBOSITY=0 */;' > $tmp/maria.sql
+php $root/src/convert-dump.php $tmp/maria.sql $tmp/maria.out mysql
+[[ $(<$tmp/maria.out) == '/*!40101 SET NAMES utf8mb4 */;' ]] \
+  && pass "MariaDB-only lines are dropped for MySQL" || fail "MariaDB-only lines are dropped for MySQL" "$(<$tmp/maria.out)"
+php $root/src/convert-dump.php $tmp/nope $tmp/x mysql 2>/dev/null; (( $? == 2 )) \
+  && pass 'convert-dump rejects a missing file' || fail 'convert-dump rejects a missing file'
+
+out=$(sandbox flock x x flock -- '
+  print $(_de_mysql_side_of herd) $(_de_mysql_side_of flock) $(_de_other_side dbngin) $(_de_other_side flock)
+  mkdir -p "$_DE_FLOCK_HOME"; print "{\"services\":{\"extras\":{\"mariadb\":{\"port\":3306}}}}" > "$_DE_FLOCK_HOME/config.json"
+  _de_flock_db; _de_mysql_server flock; print -r -- $_de_srv[label]')
+expect 'each stack has its MySQL side' "$out" 'dbngin flock flock dbngin'
+expect "copies name Flock's MySQL by its service" "$out" $'mariadb\nFlock MariaDB'
+out=$(sandbox flock x x flock -- 'devenv-mysql-migrate nope; print exit=$?')
+expect 'mysql migrate rejects unknown targets' "$out" 'exit=2'
+
 # ── icons ──
 out=$(PHP_DEV_ICONS=nerd sandbox flock 'Flock (pid 1)' 'Flock (pid 2)' flock -- devenv-status)
 expect 'PHP_DEV_ICONS=nerd uses the elephant PHP glyph' "$out" $'\U000f07c6  php'
@@ -124,6 +152,8 @@ expect 'help lists doctor' "$out" 'doctor [--fix]'
 $root/bin/php-dev nope >/dev/null 2>&1; (( $? == 2 )) && pass 'unknown commands exit 2' || fail 'unknown commands exit 2'
 $root/bin/php-dev status --nope >/dev/null 2>&1; (( $? == 2 )) && pass 'status rejects unknown options' || fail 'status rejects unknown options'
 $root/bin/php-dev mysql nope >/dev/null 2>&1; (( $? == 2 )) && pass 'mysql rejects unknown actions' || fail 'mysql rejects unknown actions'
+$root/bin/php-dev mysql migrate >/dev/null 2>&1; (( $? == 2 )) && pass 'mysql migrate needs a target' || fail 'mysql migrate needs a target'
+$root/bin/php-dev flock --yes >/dev/null 2>&1; (( $? == 2 )) && pass 'a switch takes only --migrate or --no-migrate' || fail 'a switch takes only --migrate or --no-migrate'
 
 # ── syntax ──
 for f in $root/bin/php-dev $root/shell/*.zsh $root/shell/completions/_php-dev; do

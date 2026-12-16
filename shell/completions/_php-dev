@@ -36,7 +36,14 @@ case $words[2] in
   status) _arguments '2: :(--json)' ;;
   doctor) _arguments '2: :(--fix)' ;;
   icons)  _arguments '2:style:(emoji nerd)' ;;
-  mysql)  _arguments '2:action:(status dbngin flock toggle)' ;;
+  mysql)
+    if (( CURRENT == 4 )) && [[ $words[3] == migrate ]]; then
+      _values 'copy into' 'flock[copy DBngin databases into Flock MySQL]' 'dbngin[copy Flock MySQL databases into DBngin]'
+    else
+      _arguments '2:action:(status dbngin flock toggle migrate)'
+    fi
+    ;;
+  herd|flock|toggle) _arguments '2: :(--migrate --no-migrate)' ;;
   open)
     local -a names=($sites/*(/N:t))
     _arguments "2:site:(${(L)names})"
